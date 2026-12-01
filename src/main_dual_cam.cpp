@@ -1,5 +1,7 @@
 #include "camera_stream_pipeline.hpp"
 #include "anime_stream_pipeline.hpp"
+#include "yolo_stream_pipeline.hpp"
+#include "vision_kernels.cuh"
 
 #include <iostream>
 #include <opencv2/core.hpp>
@@ -7,11 +9,12 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/highgui.hpp>
 
+
 using namespace tensor_engine::cuda;
 
 int main()
 {
-    int constexpr esc_key = 27;
+    constexpr int esc_key = 27;
     // Open laptop webcam (0) and remote webcam (4)
     cv::VideoCapture cap_0(0);
     cv::VideoCapture cap_4(4);
@@ -45,8 +48,9 @@ int main()
     }
 
     std::string anime_engine_path = "/home/tonan/study/cpp_study/tensor_engine/models/animeganv3.engine";
+    std::string yolov8_engine_path = "/home/tonan/study/cpp_study/tensor_engine/models/yolov8n.engine";
     vision::AnimeStreamPipeline camera_stream_pipeline_0(width_cap_0, height_cap_0, anime_engine_path);
-    CameraStreamPipeline camera_stream_pipeline_4(width_cap_4, height_cap_4);
+    vision::YoloStreamPipeline camera_stream_pipeline_4(width_cap_4, height_cap_4, yolov8_engine_path);
 
     cv::Mat frame_0; 
     cv::Mat frame_4;
@@ -56,10 +60,17 @@ int main()
         camera_stream_pipeline_4.submit_async(frame_4);
         // Process and get output frame to CPU
         const cv::Mat mat_out_0 = camera_stream_pipeline_0.sync_and_get_frame();
-        const cv::Mat mat_out_4 = camera_stream_pipeline_4.sync_and_get_frame();
+        std::vector<vision::Detection> yolo_detections = camera_stream_pipeline_4.sync_and_get_detections();
+
+        for (vision::Detection det : yolo_detections)
+        {
+            // Write the detection to OpenCV
+            cv::rectangle(frame_4, cv::Point(det.x1, det.y1), cv::Point(det.x2, det.y2), cv::Scalar(125, 125, 0), 2);
+            cv::putText(frame_4, std::to_string(det.score), cv::Point(det.x2, det.y1), cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(125, 125, 0), 2, cv::LINE_AA);
+        }
         
         cv::imshow("Anime GAN GPU stream", mat_out_0);
-        cv::imshow("Grayscale stream", mat_out_4);
+        cv::imshow("YOLO stream", frame_4);
 
         // // Stitch them horizontally
         // if (height_cap_0 != height_cap_4 || width_cap_0 != width_cap_4)
