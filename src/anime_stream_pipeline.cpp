@@ -16,18 +16,7 @@ AnimeStreamPipeline::AnimeStreamPipeline(int width, int height, const std::strin
                 pinned_in_(in_size_), 
                 pinned_out_(out_size_), 
                 d_trt_in_({1, static_cast<size_t>(out_width_), static_cast<size_t>(out_height_), 3}, Device::CUDA), 
-                d_trt_out_({1, static_cast<size_t>(out_width_), static_cast<size_t>(out_height_), 3}, Device::CUDA)
-{
-    // Allocate d_raw_bgr_ and d_out_bgr_
-    cudaMalloc(&d_raw_bgr_, in_bytes_);
-    cudaMalloc(&d_out_bgr_, out_bytes_);
-}
-
-AnimeStreamPipeline::~AnimeStreamPipeline() noexcept
-{
-    cudaFree(d_raw_bgr_);
-    cudaFree(d_out_bgr_);
-}
+                d_trt_out_({1, static_cast<size_t>(out_width_), static_cast<size_t>(out_height_), 3}, Device::CUDA) {}
 
 void AnimeStreamPipeline::submit_async(const cv::Mat& frame)
 {   
@@ -41,13 +30,13 @@ void AnimeStreamPipeline::submit_async(const cv::Mat& frame)
 
     std::memcpy(pinned_in_.data(), frame.data, in_bytes_);
 
-    cudaMemcpyAsync(d_raw_bgr_, pinned_in_.data(), in_bytes_, cudaMemcpyHostToDevice, stream_.get());
+    cudaMemcpyAsync(d_raw_bgr_.data(), pinned_in_.data(), in_bytes_, cudaMemcpyHostToDevice, stream_.get());
 
-    launchPreProcessing(d_raw_bgr_, d_trt_in_.data(), in_width_, in_height_, out_width_, out_height_, stream_.get());
+    launchPreProcessing(d_raw_bgr_.data(), d_trt_in_.data(), in_width_, in_height_, out_width_, out_height_, stream_.get());
     engine_.inferAsync(d_trt_in_.data(), d_trt_out_.data(), stream_.get());
-    launchPostProcessing(d_trt_out_.data(), d_out_bgr_, out_width_, out_height_, stream_.get());
+    launchPostProcessing(d_trt_out_.data(), d_out_bgr_.data(), out_width_, out_height_, stream_.get());
 
-    cudaMemcpyAsync(pinned_out_.data(), d_out_bgr_, out_bytes_, cudaMemcpyDeviceToHost, stream_.get());
+    cudaMemcpyAsync(pinned_out_.data(), d_out_bgr_.data(), out_bytes_, cudaMemcpyDeviceToHost, stream_.get());
 }
 
 cv::Mat AnimeStreamPipeline::sync_and_get_frame()
