@@ -19,8 +19,8 @@ AnimeStreamPipeline::AnimeStreamPipeline(int width, int height, const std::strin
                 d_trt_out_({1, static_cast<size_t>(out_width_), static_cast<size_t>(out_height_), 3}, Device::CUDA)
 {
     // Allocate d_raw_bgr_ and d_out_bgr_
-    cudaMalloc(&d_raw_bgr_, in_size_);
-    cudaMalloc(&d_out_bgr_, out_size_);
+    cudaMalloc(&d_raw_bgr_, in_bytes_);
+    cudaMalloc(&d_out_bgr_, out_bytes_);
 }
 
 AnimeStreamPipeline::~AnimeStreamPipeline() noexcept
