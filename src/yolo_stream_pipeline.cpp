@@ -10,6 +10,7 @@ YoloStreamPipeline::YoloStreamPipeline(int width, int height, const std::string&
 
 void YoloStreamPipeline::submit_async(const cv::Mat& frame)
 {
+    timer_.start(stream_.get());
     // Copy memory to pinned vector
     std::memcpy(pinned_in_.data(), frame.data, in_bytes_);
 
@@ -24,11 +25,13 @@ void YoloStreamPipeline::submit_async(const cv::Mat& frame)
     // Copy memory D2H
     cudaMemcpyAsync(pinned_dets_.data(), d_detections_.data(), max_detections_ * sizeof(Detection), cudaMemcpyDeviceToHost, stream_.get());
     cudaMemcpyAsync(pinned_det_count_.data(), d_det_count_.data(), sizeof(int), cudaMemcpyDeviceToHost, stream_.get());
+    timer_.stop(stream_.get());
 }
 
 std::vector<Detection> YoloStreamPipeline::sync_and_get_detections()
 {
     stream_.synchronize();
+    last_gpu_ms_ = timer_.elapsed_ms();
 
     int count = std::min(pinned_det_count_[0], static_cast<int>(max_detections_));
     std::vector<cv::Rect> boxes;
@@ -49,6 +52,11 @@ std::vector<Detection> YoloStreamPipeline::sync_and_get_detections()
         keep_detections.push_back(pinned_dets_.data()[indices]);
     }
     return keep_detections;
+}
+
+float YoloStreamPipeline::lastGPUTimeMs() const noexcept
+{
+    return last_gpu_ms_;
 }
 
 }

@@ -27,7 +27,7 @@ void AnimeStreamPipeline::submit_async(const cv::Mat& frame)
     // 4. AnimeLauncher d_trt_in_ -> d_trt_out_
     // 5. Postprocessing kernel launcher: in: d_trt_out_ -> stores results in d_out_bgr
     // 6. Copy result back to pinned_out.data()
-
+    timer_.start(stream_.get());
     std::memcpy(pinned_in_.data(), frame.data, in_bytes_);
 
     cudaMemcpyAsync(d_raw_bgr_.data(), pinned_in_.data(), in_bytes_, cudaMemcpyHostToDevice, stream_.get());
@@ -37,14 +37,21 @@ void AnimeStreamPipeline::submit_async(const cv::Mat& frame)
     launchPostProcessing(d_trt_out_.data(), d_out_bgr_.data(), out_width_, out_height_, stream_.get());
 
     cudaMemcpyAsync(pinned_out_.data(), d_out_bgr_.data(), out_bytes_, cudaMemcpyDeviceToHost, stream_.get());
+    timer_.stop(stream_.get());
 }
 
 cv::Mat AnimeStreamPipeline::sync_and_get_frame()
 {
     stream_.synchronize();
+    last_gpu_ms_ = timer_.elapsed_ms();
 
     cv::Mat mat_out = cv::Mat(out_height_, out_width_, CV_8UC3, pinned_out_.data());
     return mat_out;
+}
+
+float AnimeStreamPipeline::lastGPUTimeMs() const noexcept
+{
+    return last_gpu_ms_;
 }
 
 }

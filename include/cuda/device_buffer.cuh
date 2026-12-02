@@ -17,15 +17,11 @@ public:
     {
         if (size_ > 0)
         {
-            try
+            cudaError_t err = cudaMalloc(&data_, size_ * sizeof(T));
+            if (err != cudaSuccess)
             {
-                cudaMalloc(&data_, size_ * sizeof(T));
+                throw std::runtime_error{cudaGetErrorString(err)};
             }
-            catch (const std::runtime_error& error)
-            {
-                throw std::runtime_error{error};
-            }
-            
         }
     }
 
@@ -52,7 +48,7 @@ public:
     {
         if (this != &other)
         {
-            if (data != nullptr && size_ != 0)
+            if (data_ != nullptr && size_ != 0)
             {
                 cudaFree(data_);
                 data_ = nullptr;

@@ -8,6 +8,7 @@
 #include "pinned_vector.cuh"
 #include "device_buffer.cuh"
 #include "vision_kernels.cuh"
+#include "cuda_timer.cuh"
 #include "tensor.hpp"
 
 namespace vision
@@ -47,6 +48,9 @@ private:
     tensor_engine::cuda::DeviceBuffer<Detection> d_detections_{max_detections_};
     tensor_engine::cuda::DeviceBuffer<int> d_det_count_{1};
 
+    tensor_engine::cuda::CudaEvent timer_;
+    float last_gpu_ms_{0.0F};
+
 public:
     YoloStreamPipeline(int width, int height, const std::string& engine_path);
     ~YoloStreamPipeline() noexcept = default;
@@ -60,6 +64,7 @@ public:
     // Non-blocking asynchronous stream
     void submit_async(const cv::Mat& frame);
     std::vector<Detection> sync_and_get_detections();
+    float lastGPUTimeMs() const noexcept;
 };
 
 } // namespace vision

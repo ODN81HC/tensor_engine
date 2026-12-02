@@ -25,7 +25,7 @@ TRTEngine::TRTEngine(const std::string& engine_path)
     engine_file.read(buffer.data(), fsize);
 
     // Create runtime
-    runtime_.reset(nvinfer1::createInferRuntime(logger_));
+    runtime_.reset(nvinfer1::createInferRuntime(TRTLogger::instance()));
     if (!runtime_)
     {
         throw std::runtime_error{"Cannot reset runtime."};
