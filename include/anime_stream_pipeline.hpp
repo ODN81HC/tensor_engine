@@ -6,7 +6,9 @@
 #include "trt_engine.hpp"
 #include "cuda_stream.cuh"
 #include "pinned_vector.cuh"
+#include "device_buffer.cuh"
 #include "vision_kernels.cuh"
+#include "cuda_timer.cuh"
 #include "tensor.hpp"
 
 namespace vision
@@ -33,14 +35,16 @@ private:
     Tensor d_trt_out_;
     
     // GPU buffers
-    uint8_t* d_raw_bgr_{nullptr};
-    uint8_t* d_out_bgr_{nullptr};
+    tensor_engine::cuda::DeviceBuffer<uint8_t> d_raw_bgr_{in_size_};
+    tensor_engine::cuda::DeviceBuffer<uint8_t> d_out_bgr_{out_size_};
 
     tensor_engine::cuda::CudaStream stream_;
+    tensor_engine::cuda::CudaEvent timer_;
+    float last_gpu_ms_{0.0F};
 
 public:
     AnimeStreamPipeline(int width, int height, const std::string& engine_path);
-    ~AnimeStreamPipeline() noexcept;
+    ~AnimeStreamPipeline() noexcept = default;
 
     // Delete copy and move assignment
     AnimeStreamPipeline(const AnimeStreamPipeline& ) noexcept = delete;
@@ -51,6 +55,7 @@ public:
     // Non-blocking asynchronous stream
     void submit_async(const cv::Mat& frame);
     cv::Mat sync_and_get_frame();
+    float lastGPUTimeMs() const noexcept;
 };
 
 }

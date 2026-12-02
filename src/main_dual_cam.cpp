@@ -60,14 +60,17 @@ int main()
         camera_stream_pipeline_4.submit_async(frame_4);
         // Process and get output frame to CPU
         const cv::Mat mat_out_0 = camera_stream_pipeline_0.sync_and_get_frame();
+        // Write GPU time in mat_out_0
+        cv::putText(mat_out_0, cv::format("%.4f ms", camera_stream_pipeline_0.lastGPUTimeMs()), cv::Point(0, 20), cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(125, 125, 125), 2, cv::LINE_AA);
+        
         std::vector<vision::Detection> yolo_detections = camera_stream_pipeline_4.sync_and_get_detections();
-
         for (vision::Detection det : yolo_detections)
         {
             // Write the detection to OpenCV
             cv::rectangle(frame_4, cv::Point(det.x1, det.y1), cv::Point(det.x2, det.y2), cv::Scalar(125, 125, 0), 2);
             cv::putText(frame_4, std::to_string(det.score), cv::Point(det.x2, det.y1), cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(125, 125, 0), 2, cv::LINE_AA);
         }
+        cv::putText(frame_4, cv::format("%.4f ms", camera_stream_pipeline_4.lastGPUTimeMs()), cv::Point(0, 20), cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(125, 125, 0), 2, cv::LINE_AA);
         
         cv::imshow("Anime GAN GPU stream", mat_out_0);
         cv::imshow("YOLO stream", frame_4);

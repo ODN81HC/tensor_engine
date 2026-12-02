@@ -6,7 +6,9 @@
 #include "trt_engine.hpp"
 #include "cuda_stream.cuh"
 #include "pinned_vector.cuh"
+#include "device_buffer.cuh"
 #include "vision_kernels.cuh"
+#include "cuda_timer.cuh"
 #include "tensor.hpp"
 
 namespace vision
@@ -40,15 +42,18 @@ private:
     tensor_engine::cuda::PinnedVector<int> pinned_det_count_{1};
 
     // Device VRAM
-    uint8_t* d_raw_bgr_{nullptr};
+    tensor_engine::cuda::DeviceBuffer<uint8_t> d_raw_bgr_{in_size_};
     Tensor d_trt_in_{{1, 3, static_cast<size_t>(out_height_), static_cast<size_t>(out_width_)}, Device::CUDA};
     Tensor d_trt_out_{{1, static_cast<size_t>(num_classes_ + 4), static_cast<size_t>(num_boxes_)}, Device::CUDA};
-    Detection* d_detections_{nullptr};
-    int* d_det_count_{nullptr};
+    tensor_engine::cuda::DeviceBuffer<Detection> d_detections_{max_detections_};
+    tensor_engine::cuda::DeviceBuffer<int> d_det_count_{1};
+
+    tensor_engine::cuda::CudaEvent timer_;
+    float last_gpu_ms_{0.0F};
 
 public:
     YoloStreamPipeline(int width, int height, const std::string& engine_path);
-    ~YoloStreamPipeline() noexcept;
+    ~YoloStreamPipeline() noexcept = default;
 
     // Delete copy and move assignment
     YoloStreamPipeline(const YoloStreamPipeline& ) noexcept = delete;
@@ -59,6 +64,7 @@ public:
     // Non-blocking asynchronous stream
     void submit_async(const cv::Mat& frame);
     std::vector<Detection> sync_and_get_detections();
+    float lastGPUTimeMs() const noexcept;
 };
 
 } // namespace vision

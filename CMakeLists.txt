@@ -31,6 +31,7 @@ add_library(tensor_engine_core STATIC
     src/cuda/cuda_stream.cu
     src/cuda/image_processing.cu
     src/cuda/vision_kernels.cu
+    src/cuda/cuda_timer.cu
 )
 
 target_include_directories(tensor_engine_core PUBLIC
