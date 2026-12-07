@@ -1,7 +1,6 @@
 #include "trt_engine.hpp"
 
 #include <fstream>
-#include <vector>
 #include <iostream>
 #include <stdexcept>
 
@@ -49,13 +48,11 @@ TRTEngine::TRTEngine(const std::string& engine_path)
         const char* name = engine_->getIOTensorName(i);
         if (engine_->getTensorIOMode(name) == nvinfer1::TensorIOMode::kINPUT)
         {
-            input_name_ = name;
-            input_dims_ = engine_->getTensorShape(name);
+            inputs_.push_back({name, engine_->getTensorShape(name)});
         }
         else if (engine_->getTensorIOMode(name) == nvinfer1::TensorIOMode::kOUTPUT)
         {
-            output_name_ = name;
-            output_dims_ = engine_->getTensorShape(name);
+            outputs_.push_back({name, engine_->getTensorShape(name)});
         }
     }
 }
@@ -63,10 +60,28 @@ TRTEngine::TRTEngine(const std::string& engine_path)
 // Act like a launcher, but for NN
 void TRTEngine::inferAsync(const void* d_input, void* d_output, cudaStream_t stream)
 {
-    // Bind device buffers to tensor names
-    context_->setTensorAddress(input_name_.c_str(), const_cast<void*>(d_input));
-    context_->setTensorAddress(output_name_.c_str(), d_output);
+    inferAsync(std::vector<const void*>{d_input}, std::vector<void*>{d_output}, stream);
+}
 
+void TRTEngine::inferAsync(const std::vector<const void*>& d_input, const std::vector<void*>& d_output, cudaStream_t stream)
+{
+    // Validate sizes match
+    if (d_input.size() == inputs_.size() && d_output.size() == outputs_.size())
+    {
+        // Loop over inputs outputs, bind device buffers to tensor names
+        for (size_t i = 0; i < inputs_.size(); ++i)
+        {
+            context_->setTensorAddress(inputs_.at(i).name.c_str(), const_cast<void*>(d_input.at(i)));
+        }
+        for (size_t j = 0; j < outputs_.size(); ++j)
+        {
+            context_->setTensorAddress(outputs_.at(j).name.c_str(), const_cast<void*>(d_output.at(j)));
+        }
+    }
+    else
+    {
+        throw std::invalid_argument{"Input/Ouput vector size doesn't match the required TRTEngine."};
+    }
     // Launch asynchronous inference
     if (!context_->enqueueV3(stream))
     {
@@ -77,22 +92,32 @@ void TRTEngine::inferAsync(const void* d_input, void* d_output, cudaStream_t str
 // Getters
 const std::string& TRTEngine::inputName() const
 {
-    return input_name_;
+    return inputs_.at(0).name;
 }
 
 const std::string& TRTEngine::outputName() const
 {
-    return output_name_;
+    return outputs_.at(0).name;
 }
 
 const nvinfer1::Dims& TRTEngine::inputDims() const
 {
-    return input_dims_;
+    return inputs_.at(0).dims;
 }
 
 const nvinfer1::Dims& TRTEngine::outputDims() const
 {
-    return output_dims_;
+    return outputs_.at(0).dims;
+}
+
+std::vector<TensorInfo> TRTEngine::inputs()
+{
+    return inputs_;
+}
+
+std::vector<TensorInfo> TRTEngine::outputs()
+{
+    return outputs_;
 }
 
 void TRTLogger::log(Severity severity, const char* msg) noexcept

@@ -2,12 +2,19 @@
 
 #include <sstream>
 #include <memory>
+#include <vector>
+#include <unordered_map>
 
 #include <cuda_runtime.h>
 #include <NvInfer.h>
 
 namespace vision
 {
+
+struct TensorInfo {
+    std::string name;
+    nvinfer1::Dims dims;
+};
 
 class TRTLogger : public nvinfer1::ILogger
 {
@@ -38,22 +45,22 @@ public:
     TRTEngine& operator=(TRTEngine &&) noexcept = delete;
 
     void inferAsync(const void* d_input, void* d_output, cudaStream_t stream);
-
+    void inferAsync(const std::vector<const void*>& d_input, const std::vector<void*>& d_output, cudaStream_t stream);
     // Getters
     const std::string& inputName() const;
     const std::string& outputName() const;
     const nvinfer1::Dims& inputDims() const;
     const nvinfer1::Dims& outputDims() const;
+    std::vector<TensorInfo> inputs();
+    std::vector<TensorInfo> outputs();
 
 private:
     std::unique_ptr<nvinfer1::IRuntime> runtime_;
     std::unique_ptr<nvinfer1::ICudaEngine> engine_;
     std::unique_ptr<nvinfer1::IExecutionContext> context_;
 
-    std::string input_name_;
-    std::string output_name_;
-    nvinfer1::Dims input_dims_{};
-    nvinfer1::Dims output_dims_{};
+    std::vector<TensorInfo> inputs_;
+    std::vector<TensorInfo> outputs_;
 };
 
 } // namespace vision
