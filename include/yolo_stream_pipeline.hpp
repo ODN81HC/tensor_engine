@@ -47,6 +47,8 @@ private:
     Tensor d_trt_out_{{1, static_cast<size_t>(num_classes_ + 4), static_cast<size_t>(num_boxes_)}, Device::CUDA};
     tensor_engine::cuda::DeviceBuffer<Detection> d_detections_{max_detections_};
     tensor_engine::cuda::DeviceBuffer<int> d_det_count_{1};
+    tensor_engine::cuda::DeviceBuffer<Detection> d_final_detections_{max_detections_};
+    tensor_engine::cuda::DeviceBuffer<int> d_final_count_{1};
 
     tensor_engine::cuda::CudaEvent timer_;
     float last_gpu_ms_{0.0F};

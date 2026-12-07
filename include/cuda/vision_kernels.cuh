@@ -35,5 +35,6 @@ void launchYoloPostProcessing(const float* d_raw_out,
                             float conf_threshold,
                             int max_detections,
                             cudaStream_t stream);
+void launchYoloNms(const Detection* d_detections, const int* d_det_count, Detection* d_final_detections, int* d_final_count, int max_detections, float nms_threshold, cudaStream_t stream);
 
 } // namespace vision

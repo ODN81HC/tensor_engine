@@ -2,6 +2,47 @@
 
 namespace vision
 {
+// IoU math helper
+__device__ float computeIoU(const Detection& a, const Detection& b)
+{
+    // Get the intersection points
+    float x_left = fmaxf(a.x1, b.x1);
+    float y_top = fmaxf(a.y1, b.y1);
+    float x_right = fminf(a.x2, b.x2);
+    float y_bottom = fminf(a.y2, b.y2);
+    // Intersection area
+    float intersection_area = fmaxf(0.0F, x_right - x_left) * fmaxf(0.0F, y_bottom - y_top);
+    // Union area
+    float union_area = (a.x2 - a.x1)*(a.y2 - a.y1) + (b.x2 - b.x1)*(b.y2 - b.y1) - intersection_area;
+    // IoU
+    return union_area > 0.0F ? (intersection_area / union_area) : 0.0F;
+}
+
+__global__ void yolo_nms_kernel(const Detection* d_detections, const int* d_det_count, Detection* d_final_detections, int* d_final_count, int max_detections, float nms_threshold)
+{
+    int thread_idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+    int count = min(*d_det_count, max_detections);
+    if (thread_idx >= count) return;
+    else
+    {
+        for (int j = 0; j < count; ++j)
+        {
+            if (thread_idx != j && d_detections[j].class_id == d_detections[thread_idx].class_id)
+            {
+                bool higher_priority = (d_detections[j].score > d_detections[thread_idx].score) ||
+                       (d_detections[j].score == d_detections[thread_idx].score && j < thread_idx);
+
+                if (higher_priority && computeIoU(d_detections[thread_idx], d_detections[j]) > nms_threshold) return;
+            }
+        }
+        int slot = atomicAdd(d_final_count, 1);
+        if (slot < max_detections)
+        {
+            d_final_detections[slot] = d_detections[thread_idx];
+        }
+    }
+}
 
 // preprocessing kernel: resize, switch B->G, value range [-1.0F, 1.0F]
 __global__ void preprocessing_kernel(const uint8_t* d_in, float* d_out, int in_width, int in_height, int out_width, int out_height)
@@ -158,7 +199,7 @@ __global__ void yolopostprocessing_kernel(const float* d_raw_out, Detection* d_d
             float y1 = fminf(fmaxf(((cy - 0.5F * h) - pad_y) / scale, 0.0F), in_height - 1.0F);
             float x2 = fminf(fmaxf(((cx + 0.5F * w) - pad_x) / scale, 0.0F), in_width - 1.0F);
             float y2 = fminf(fmaxf(((cy + 0.5F * h) - pad_y) / scale, 0.0F), in_height - 1.0F);
-
+            // atomicAdd() to avoid race condition
             int slot = atomicAdd(d_det_count, 1);
             if (slot < max_detections)
             {
@@ -218,6 +259,15 @@ void launchYoloPostProcessing(const float* d_raw_out,
     yolopostprocessing_kernel<<<grid_size, block_size, 0, stream>>>(d_raw_out, d_detections, d_det_count, num_boxes, 
                                                                     num_classes, in_width, in_height, out_width, 
                                                                     out_height, conf_threshold, max_detections);
+}
+
+void launchYoloNms(const Detection* d_detections, const int* d_det_count, Detection* d_final_detections, int* d_final_count, int max_detections, float nms_threshold, cudaStream_t stream)
+{
+    int block_size = 256;
+    int grid_size = static_cast<int>((max_detections + 255) / 256);
+    // Zero out d_final_count_ before launching the kernel
+    cudaMemsetAsync(d_final_count, 0, sizeof(int), stream);
+    yolo_nms_kernel<<<grid_size, block_size, 0, stream>>>(d_detections, d_det_count, d_final_detections, d_final_count, max_detections, nms_threshold);
 }
 
 } // namespace vision
