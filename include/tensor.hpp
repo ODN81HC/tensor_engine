@@ -254,6 +254,7 @@ public:
         }
     }
 
+    // Transpose only swaps the shapes and strides, but not make them contiguous to access memory fast
     [[nodiscard]] Tensor transpose(size_t dim0 = 0, size_t dim1 = 1) const
     {
         if (dim0 < tensor_shape_.nDims() && dim1 < tensor_shape_.nDims())

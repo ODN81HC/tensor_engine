@@ -42,9 +42,13 @@ private:
     tensor_engine::cuda::CudaEvent timer_;
     float last_gpu_ms_{0.0F};
 
+    // Cuda graph
+    cudaGraphExec_t graph_exec_{nullptr};
+    bool graph_captured_{false};
+
 public:
     AnimeStreamPipeline(int width, int height, const std::string& engine_path);
-    ~AnimeStreamPipeline() noexcept = default;
+    ~AnimeStreamPipeline() noexcept;
 
     // Delete copy and move assignment
     AnimeStreamPipeline(const AnimeStreamPipeline& ) noexcept = delete;

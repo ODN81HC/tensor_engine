@@ -75,16 +75,6 @@ int main()
         cv::imshow("Anime GAN GPU stream", mat_out_0);
         cv::imshow("YOLO stream", frame_4);
 
-        // // Stitch them horizontally
-        // if (height_cap_0 != height_cap_4 || width_cap_0 != width_cap_4)
-        // {
-        //     // Resize cap_4 to the same size as cap_0
-        //     cv::resize(mat_out_4, mat_out_4, cv::Size(width_cap_0, height_cap_0));
-        // }
-        // const cv::Mat side_by_side = cv::Mat(height_cap_0, width_cap_0 * 2, CV_8UC1);
-        // cv::hconcat(mat_out_0, mat_out_4, side_by_side);
-        // cv::imshow("Dual camera GPU stream", side_by_side);
-
         if (cv::waitKey(1) == esc_key)
         {
             break;

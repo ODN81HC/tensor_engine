@@ -13,13 +13,13 @@ TEST(TRTEngineTest, SmokeTest)
 
     EXPECT_EQ(input_dims.nbDims, 4);
     EXPECT_EQ(input_dims.d[0], 1);
-    EXPECT_EQ(input_dims.d[1], 512);
-    EXPECT_EQ(input_dims.d[2], 512);
+    EXPECT_EQ(input_dims.d[1], 736);
+    EXPECT_EQ(input_dims.d[2], 1280);
     EXPECT_EQ(input_dims.d[3], 3);
 
     // Infer
-    Tensor test_tensor_1({1, 512, 512, 3}, Device::CUDA);
-    Tensor test_tensor_2({1, 512, 512, 3}, Device::CUDA);
+    Tensor test_tensor_1({1, static_cast<size_t>(input_dims.d[1]), static_cast<size_t>(input_dims.d[2]), 3}, Device::CUDA);
+    Tensor test_tensor_2({1, static_cast<size_t>(input_dims.d[1]), static_cast<size_t>(input_dims.d[2]), 3}, Device::CUDA);
     tensor_engine::cuda::CudaStream test_cuda_stream;
     EXPECT_NO_THROW(test_gan_engine.inferAsync(test_tensor_1.data(), test_tensor_2.data(), test_cuda_stream.get()));
     test_cuda_stream.synchronize();
